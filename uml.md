@@ -50,6 +50,7 @@ classDiagram
     pus_app --> pus_tc
     pus_app --> pus_tm
     pus_tc --> pus_pec
+    pus_tm --> pus_hex
     pus_tc ..> pus_tc_struct : parses into
     pus_tm ..> pus_tm_struct : constructs
 ```
