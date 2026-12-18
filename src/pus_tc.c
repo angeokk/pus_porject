@@ -2,6 +2,13 @@
 
 #include "pus.h"
 
+static const struct {
+    uint8_t service;
+    uint8_t subtype;
+} supported_services[] = {
+    { PUS_SERVICE_TEST, PUS_TEST_PERFORM_CONNECTION_TEST }
+};
+
 static uint16_t be16(const uint8_t *p)
 {
     return (uint16_t)((p[0] << 8) | p[1]);
@@ -51,6 +58,17 @@ int pus_tc_parse(const uint8_t *buf, size_t len, struct pus_tc *tc)
     return PUS_OK;
 }
 
+bool pus_tc_is_supported(uint8_t service, uint8_t subtype)
+{
+    for (size_t i = 0; i < sizeof(supported_services) / sizeof(supported_services[0]); i++) {
+        if (supported_services[i].service == service &&
+            supported_services[i].subtype == subtype) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /*
  * Validates a parsed TC; `buf`/`len` are the raw octets covered by the PEC.
  * Checks run in this order: checksum, packet type, APID, service, app data.
@@ -67,7 +85,7 @@ int pus_tc_validate(const struct pus_tc *tc, const uint8_t *buf, size_t len, uin
 
     if (tc->apid != apid) return PUS_ERR_ILLEGAL_APID;
 
-    if (tc->service != 17 || tc->subtype != 1) return PUS_ERR_SERVICE;
+    if (!pus_tc_is_supported(tc->service, tc->subtype)) return PUS_ERR_SERVICE;
 
     if (tc->app_data_len != 0 || tc->source_id != 0) return PUS_ERR_APP_DATA;
 

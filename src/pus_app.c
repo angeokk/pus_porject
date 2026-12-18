@@ -3,6 +3,26 @@
 
 #include "pus.h"
 
+struct pus_tm_description {
+    uint8_t service;
+    uint8_t subtype;
+    const char *text;
+};
+
+static const struct pus_tm_description tm_descriptions[] = {
+    { PUS_TM_SERVICE_ACCEPTANCE,
+      PUS_TM_1_1_ACCEPTANCE_SUCCESS,
+      "Acc Success TM_1_1 emitted" },
+
+    { PUS_TM_SERVICE_ACCEPTANCE,
+      PUS_TM_1_7_COMPLETION_SUCCESS,
+      "Exe Success TM_1_7 emitted" },
+
+    { PUS_TM_SERVICE_TEST,
+      PUS_TM_17_2_LINK_CONNECTION_REPORT,
+      "Tm \"Link Connection Report\" TM_17_2 emitted" }
+};
+
 void pus_app_init(struct pus_app *app, uint16_t apid)
 {
     app->apid = apid;
@@ -21,7 +41,7 @@ static struct pus_tm *new_tm(struct pus_app *app, struct pus_replies *r,
 static void add_success(struct pus_app *app, struct pus_replies *r,
                         uint8_t subtype, const uint8_t request_id[PUS_REQUEST_ID_OCTETS])
 {
-    struct pus_tm *tm = new_tm(app, r, 1, subtype);
+    struct pus_tm *tm = new_tm(app, r, PUS_TM_SERVICE_ACCEPTANCE, subtype);
     pus_tm_set_source_data(tm, request_id, PUS_REQUEST_ID_OCTETS);
 }
 
@@ -32,7 +52,7 @@ static void add_failure(struct pus_app *app, struct pus_replies *r,
 
     memcpy(data, request_id, PUS_REQUEST_ID_OCTETS);
     data[PUS_REQUEST_ID_OCTETS] = (uint8_t)code;
-    struct pus_tm *tm = new_tm(app, r, 1, 2);
+    struct pus_tm *tm = new_tm(app, r, PUS_TM_SERVICE_ACCEPTANCE, PUS_TM_1_2_ACCEPTANCE_FAILURE);
     pus_tm_set_source_data(tm, data, sizeof data);
 }
 
@@ -81,9 +101,9 @@ void pus_app_process_line(struct pus_app *app, const char *line, struct pus_repl
         return;
     }
 
-    if (tc.ack & PUS_ACK_ACCEPTANCE) add_success(app, replies, 1, request_id);
-    new_tm(app, replies, 17, 2);
-    if (tc.ack & PUS_ACK_COMPLETION) add_success(app, replies, 7, request_id);
+    if (tc.ack & PUS_ACK_ACCEPTANCE) add_success(app, replies, PUS_TM_1_1_ACCEPTANCE_SUCCESS, request_id);
+    new_tm(app, replies, PUS_TM_SERVICE_TEST, PUS_TM_17_2_LINK_CONNECTION_REPORT);
+    if (tc.ack & PUS_ACK_COMPLETION) add_success(app, replies, PUS_TM_1_7_COMPLETION_SUCCESS, request_id);
 }
 
 static const char *failure_text(unsigned code)
@@ -102,22 +122,26 @@ static const char *failure_text(unsigned code)
 /* Text for a TM, e.g. `Acc Success TM_1_1 emitted`. Returns the length written. */
 size_t pus_tm_describe(const struct pus_tm *tm, char *out, size_t cap)
 {
-    int n;
+    if (tm->service == PUS_TM_SERVICE_ACCEPTANCE &&
+        tm->subtype == PUS_TM_1_2_ACCEPTANCE_FAILURE) {
+        unsigned code = tm->source_data_len > PUS_REQUEST_ID_OCTETS ? tm->source_data[PUS_REQUEST_ID_OCTETS] : 0;
 
-    if (tm->service == 1 && tm->subtype == 1) {
-        n = snprintf(out, cap, "Acc Success TM_1_1 emitted");
-    } else if (tm->service == 1 && tm->subtype == 7) {
-        n = snprintf(out, cap, "Exe Success TM_1_7 emitted");
-    } else if (tm->service == 1 && tm->subtype == 2) {
-        unsigned code = tm->source_data_len > PUS_REQUEST_ID_OCTETS
-                      ? tm->source_data[PUS_REQUEST_ID_OCTETS] : 0;
-        n = snprintf(out, cap, "Acc Failure TM_1_2 emitted (code %u: %s)", code, failure_text(code));
-    } else if (tm->service == 17 && tm->subtype == 2) {
-        n = snprintf(out, cap, "Tm \"Link Connection Report\" TM_17_2 emitted");
-    } else {
-        n = snprintf(out, cap, "TM_%u_%u emitted", (unsigned)tm->service, (unsigned)tm->subtype);
+        int written = snprintf(out, cap,
+                               "Acc Failure TM_1_2 emitted (code %u: %s)",
+                               code, failure_text(code));
+        return written < 0 ? 0 : (size_t)written;
     }
-    return n < 0 ? 0 : (size_t)n;
+
+    for (size_t i = 0; i < sizeof(tm_descriptions) / sizeof(tm_descriptions[0]); i++) {
+        if (tm_descriptions[i].service == tm->service &&
+            tm_descriptions[i].subtype == tm->subtype) {
+            int written = snprintf(out, cap, "%s", tm_descriptions[i].text);
+            return written < 0 ? 0 : (size_t)written;
+        }
+    }
+
+    int written = snprintf(out, cap, "TM_%u_%u emitted", (unsigned)tm->service, (unsigned)tm->subtype);
+    return written < 0 ? 0 : (size_t)written;
 }
 
 /*

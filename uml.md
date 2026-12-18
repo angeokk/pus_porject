@@ -9,16 +9,18 @@ classDiagram
         quit / EOF
     }
     class pus_app {
+        +pus_app_init()
         +pus_app_process_line()
         +pus_format_replies()
     }
     class pus_tc {
+        +pus_request_id()
         +pus_tc_parse()
         +pus_tc_validate()
     }
     class pus_tm {
         +pus_tm_init()
-        +pus_tm_serialize()
+        +pus_tm_set_source_data()
         +pus_tm_to_hex()
     }
     class pus_hex {
@@ -47,8 +49,7 @@ classDiagram
     pus_app --> pus_hex
     pus_app --> pus_tc
     pus_app --> pus_tm
-    pus_tm --> pus_hex
     pus_tc --> pus_pec
-    pus_tc ..> pus_tc_struct : fills
-    pus_tm ..> pus_tm_struct : builds
+    pus_tc ..> pus_tc_struct : parses into
+    pus_tm ..> pus_tm_struct : constructs
 ```

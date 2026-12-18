@@ -26,11 +26,13 @@ telecommand packet length is 65542 octets.
 5.  **TM data field header (4 octets).** Octet 0: PUS version in bits 6–4, the rest spare. Then service type, sub-type and destination ID (always 0).
 6.  **Source data.** TM(1,1) and TM(1,7): request ID. TM(1,2): request ID, 1-octet failure code. TM(17,2): none.
 7.  **Request ID** is the first 4 octets of the TC (packet ID and sequence control). For input too malformed to read, the missing octets are 0 (all zeros for non-hex input).
-8.  **PEC.** Stubbed to `DE AD` by default and covers all octets before it. A TC with another PEC is rejected with code 2.
-9.  **APID.** The application has one APID (default 0). TMs carry it, and TCs for another APID are rejected.
-10. **Sequence flags.** All TMs are standalone (`11`). The TM sequence count starts at 1 and is independent of TC sequence counts.
-11. **TC(17,1)** has no application data. Extra data is "illegal application data".
-12. **Service 1 as a TC** is not supported (it only generates reports), so it is an unknown service.
+8.  **PEC.** Stubbed to `DE AD` and covers all octets before it. A TC with another PEC is rejected with code 2.
+9.  **APID.** The application has one configured APID. The console application uses `PUS_DEFAULT_APID` (0), while unit tests may configure another APID, such as `0x100`. TMs carry the configured APID, and TCs with another APID are rejected with code 0.
+10. **Sequence flags.** All TMs are standalone (`11`). The TM sequence count starts at 1 and wraps from 14-bit value `0x3FFF` to 0. It is independent of TC sequence counts.
+11. **TC(17,1)** has no application data. Extra application-data octets or a non-zero source ID are reported as code 5.
+12. **Supported TC services/subtypes.** TC(17,1) is the only supported TC pair. Service 1 is TC-unsupported because it is a TM reporting service. Support is declared with named service/subtype values and a service/subtype table rather than a single hard-coded validation expression.
+13. **Console input.** Input is read one line at a time with `fgets`. Lines longer than 4095 characters are rejected with code 1. Blank lines are ignored, while `quit` ends the application.
+14. **TM reply identities.** TM(1,1) is acceptance success, TM(1,7) is completion success, TM(1,2) is acceptance failure, and TM(17,2) is the link connection report. The normal TM descriptions are looked up by service/subtype; TM(1,2) additionally contains its failure code in source data.
 
 ## 3. Failure codes (TM(1,2))
 
@@ -79,7 +81,7 @@ PUS-A leaves the failure code values mission specific, so these are defined here
 [08 00 C0 10 00 0A 10 01 02 00 18 00 C0 01 01 DE AD] - Acc Failure TM_1_2 emitted (code 1: incomplete or invalid length packet)
 
 7.  Incorrect checksum
-18 00 C0 01 00 05 19 11 01 00 DE Ab 
+18 00 C0 01 00 05 19 11 01 00 DE AB 
 [08 00 C0 12 00 0A 10 01 02 00 18 00 C0 01 02 DE AD] - Acc Failure TM_1_2 emitted (code 2: incorrect checksum)
 
 8.  Illegal packet type
@@ -116,13 +118,14 @@ Example `18 00 C0 01 00 05 19 11 01 00 DE AD`: version 0, type 1, DFH flag 1, AP
 ### TM (PUS-A)
 
 ```
-octet 0       1       2       3       4       5       6       7       8       9      10       14/15   16/17
+octet 0       1       2       3       4       5       6       7       8       9      10       10/14/15 12/16/17
       +-------+-------+-------+-------+-------+-------+-------+-------+-------+-------+-------+-------+
-      | Packet ID     | Seq control   | Length        | flags | svc   | sub   | dest  | src   | PEC   |
-      | 3|1|1|11 bits | 2|14 bits     | octets-1      | ver/  | type  | type  | ID    | data  |       |
-      |               |               |               |       |       |       |       |       |       |
+      | Packet ID     | Seq control   | Length        | src   | svc   | sub   | dest  | src   | PEC   |
+      | 3|1|1|11 bits | 2|14 bits     | octets-1      | PUS   | type  | type  | ID    | data  |       |
+      |               |               |               | ver   |       |       |       |       |       |
       +-------+-------+-------+-------+-------+-------+-------+-------+-------+-------+-------+-------+
                                                        \_____ data field header _____/
 ```
+Source data is 4 octets for TM(1,1) and TM(1,7), 5 octets for TM(1,2), and 0 octets for TM(17,2).
 
 Example `08 00 C0 01 00 09 10 01 01 00 18 00 C0 01 DE AD`: version 0, type 0, DFH flag 1, APID 0, flags 11, count 1, length 9, PUS version 1, (1,1), dest id 0, src data 18 00 C0 01, PEC DE AD.

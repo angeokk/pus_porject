@@ -1,6 +1,7 @@
 #ifndef PUS_H
 #define PUS_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -90,6 +91,30 @@ struct pus_replies {
     size_t   tc_raw_len;
 };
 
+enum pus_tc_service {
+    PUS_SERVICE_TEST = 17
+};
+
+enum pus_tc_test_subservice {
+    PUS_TEST_PERFORM_CONNECTION_TEST = 1
+};
+
+enum pus_tm_service {
+    PUS_TM_SERVICE_ACCEPTANCE = 1,
+    PUS_TM_SERVICE_TEST = 17
+};
+
+enum pus_tm_service_1_subtype {
+    PUS_TM_1_1_ACCEPTANCE_SUCCESS = 1,
+    PUS_TM_1_2_ACCEPTANCE_FAILURE = 2,
+    PUS_TM_1_7_COMPLETION_SUCCESS = 7
+};
+
+enum pus_tm_service_17_subtype {
+    PUS_TM_17_2_LINK_CONNECTION_REPORT = 2
+};
+
+
 /* Hex input (pus_hex.c) */
 int  pus_hex_parse(const char *line, uint8_t *out, size_t cap, size_t *out_len);
 int  pus_line_is_blank(const char *line);
@@ -101,6 +126,7 @@ uint16_t pus_pec_compute(const uint8_t *data, size_t len);
 /* TC handling (pus_tc.c) */
 void pus_request_id(const uint8_t *buf, size_t len, uint8_t out[PUS_REQUEST_ID_OCTETS]);
 int  pus_tc_parse(const uint8_t *buf, size_t len, struct pus_tc *tc);
+bool pus_tc_is_supported(uint8_t service, uint8_t subtype);
 int  pus_tc_validate(const struct pus_tc *tc, const uint8_t *buf, size_t len, uint16_t apid);
 
 /* TM handling (pus_tm.c) */
