@@ -139,7 +139,6 @@ size_t pus_tm_to_hex(const struct pus_tm *tm, char *out, size_t cap);
 /* Application (pus_app.c) */
 void pus_app_init(struct pus_app *app, uint16_t apid);
 void pus_app_process_line(struct pus_app *app, const char *line, struct pus_replies *replies);
-size_t pus_tm_describe(const struct pus_tm *tm, char *out, size_t cap);
 size_t pus_format_replies(const struct pus_replies *replies, char *out, size_t cap);
 
 #endif
